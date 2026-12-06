@@ -17,7 +17,6 @@ import {
   fetchProductsFromDb,
   fetchCategoriesFromDb,
   fetchSubcategoriesFromDb,
-  DEFAULT_PRODUCTS,
   ProductItem,
   SubcategoryItem,
 } from "@/lib/products-service";
@@ -25,7 +24,6 @@ import {
   activewearEssentialFilters,
   bentoCategorySlugs,
   catalogListSlugs,
-  categoryCatalogs,
 } from "../data/categories";
 
 const viewportConfig = { once: true, amount: 0.15 };
@@ -151,9 +149,7 @@ export default function ProductsPage({
   // Initialized with server-fetched truth data (when available) so no
   // placeholder → cached → live swap happens on refresh.
   const [dbProducts, setDbProducts] = useState<ProductItem[]>(
-    initialProducts && initialProducts.length > 0
-      ? initialProducts
-      : DEFAULT_PRODUCTS
+    initialProducts && initialProducts.length > 0 ? initialProducts : []
   );
   const [dbCategories, setDbCategories] = useState<string[]>(
     initialCategories && initialCategories.length > 0
@@ -179,15 +175,6 @@ export default function ProductsPage({
     // the possibly-stale cache was the visible swap on every refresh)
     if (!hasServerProducts || !hasServerCats || !hasServerSubs) {
       try {
-        if (!hasServerProducts) {
-          const cached = localStorage.getItem("qw_admin_products");
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setDbProducts(parsed);
-            }
-          }
-        }
         if (!hasServerCats) {
           const cachedCats = localStorage.getItem("qw_admin_categories");
           if (cachedCats) {
@@ -216,31 +203,8 @@ export default function ProductsPage({
           fetchCategoriesFromDb(),
           fetchSubcategoriesFromDb(),
         ]);
-        let localProducts: ProductItem[] = [];
-        try {
-          const cached = localStorage.getItem("qw_admin_products");
-          if (cached) localProducts = JSON.parse(cached);
-        } catch {}
-
-        const liveIds = new Set((liveProds || []).map((p) => p.id));
-        const liveTitles = new Set(
-          (liveProds || []).map((p) => (p.title || "").toLowerCase().trim())
-        );
-        const mergedProds = [
-          ...localProducts.filter(
-            (p) =>
-              !liveIds.has(p.id) &&
-              !liveTitles.has((p.title || "").toLowerCase().trim())
-          ),
-          ...(liveProds || []),
-        ];
-
-        if (mergedProds.length > 0) {
-          setDbProducts(mergedProds);
-          try {
-            localStorage.setItem("qw_admin_products", JSON.stringify(mergedProds));
-          } catch {}
-        }
+        // Supabase (admin portal) is the single source of truth for products
+        setDbProducts(liveProds || []);
         if (liveCats && liveCats.length > 0) {
           setDbCategories(liveCats);
         }
@@ -321,26 +285,6 @@ export default function ProductsPage({
           quoteCategory: p.category,
           tag: "CUSTOM PRODUCTION",
         });
-      }
-    }
-
-    // 2. Static Category Catalog Products
-    for (const cat of categoryCatalogs) {
-      for (const p of cat.products) {
-        const lower = p.name.toLowerCase().trim();
-        if (!seenTitles.has(lower)) {
-          seenTitles.add(lower);
-          list.push({
-            id: `cat-${cat.slug}-${lower}`,
-            title: p.name,
-            category: cat.name,
-            subcategory: p.filter,
-            description: `${cat.name} · Custom manufacturing specification`,
-            image: p.image,
-            quoteCategory: p.quoteCategory,
-            tag: p.tag,
-          });
-        }
       }
     }
 

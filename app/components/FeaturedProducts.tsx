@@ -5,7 +5,6 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import {
   fetchProductsFromDb,
-  DEFAULT_PRODUCTS,
   ProductItem,
 } from "@/lib/products-service";
 import { getProductUrl } from "@/lib/product-details";
@@ -22,51 +21,21 @@ export default function FeaturedProducts({
 }: FeaturedProductsProps) {
   const hasServerData = !!(initialProducts && initialProducts.length > 0);
   const [products, setProducts] = useState<ProductItem[]>(() => {
-    const source = hasServerData ? initialProducts : DEFAULT_PRODUCTS;
-    return (source || []).slice(0, 6);
+    return hasServerData ? (initialProducts || []).slice(0, 6) : [];
   });
 
   useEffect(() => {
-    // Server already provided fresh featured data (ISR). Skip client DB/local
-    // refetch+merge+setState here — that re-render during scroll caused jank
-    // near this section. Only hydrate from cache/fetch when server data absent.
+    // Server already provided fresh featured data (ISR). Skip client refetch
+    // here — that re-render during scroll caused jank near this section.
+    // Otherwise load straight from Supabase (admin portal = source of truth).
     if (hasServerData) return;
-
-    try {
-      const cached = localStorage.getItem("qw_admin_products");
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setProducts(parsed.slice(0, 6));
-        }
-      }
-    } catch {}
 
     let cancelled = false;
     async function loadProducts() {
       try {
         const liveProducts = await fetchProductsFromDb();
-        let localProducts: ProductItem[] = [];
-        try {
-          const cached = localStorage.getItem("qw_admin_products");
-          if (cached) localProducts = JSON.parse(cached);
-        } catch {}
-
-        const liveIds = new Set((liveProducts || []).map((p) => p.id));
-        const liveTitles = new Set(
-          (liveProducts || []).map((p) => (p.title || "").toLowerCase().trim())
-        );
-        const merged = [
-          ...localProducts.filter(
-            (p) =>
-              !liveIds.has(p.id) &&
-              !liveTitles.has((p.title || "").toLowerCase().trim())
-          ),
-          ...(liveProducts || []),
-        ];
-
-        if (!cancelled && merged.length > 0) {
-          setProducts(merged.slice(0, 6));
+        if (!cancelled) {
+          setProducts((liveProducts || []).slice(0, 6));
         }
       } catch (err) {
         console.warn("FeaturedProducts fallback to defaults:", err);

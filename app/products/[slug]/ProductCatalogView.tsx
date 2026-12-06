@@ -198,8 +198,6 @@ export default function ProductCatalogView({
   );
 
   useEffect(() => {
-    const hasServerProducts =
-      initialProducts !== undefined && initialProducts.length > 0;
     const normCatName = (category.name || "").toLowerCase().trim().replace(/[^a-z0-9]/g, "");
     const normCatSlug = (category.slug || "").toLowerCase().trim().replace(/[^a-z0-9]/g, "");
 
@@ -260,39 +258,12 @@ export default function ProductCatalogView({
       });
     }
 
-    // Instant local cache check — ONLY when the server did not provide
-    // fresh DB data. Overwriting server truth with the stale localStorage
-    // cache produced the "old data for a second" flash on refresh.
-    if (!hasServerProducts) {
-      try {
-        const cached = localStorage.getItem("qw_admin_products");
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const converted = filterAndConvert(parsed);
-            if (converted.length > 0) {
-              setLiveDbProducts(converted);
-            }
-          }
-        }
-      } catch {}
-    }
-
+    // Always refresh from Supabase — the admin portal is the single source
+    // of truth. (No browser-cache merge: it resurrected stale/deleted items.)
     async function loadCategoryProducts() {
       try {
         const allDbProducts = await fetchProductsFromDb();
-        let localProducts: any[] = [];
-        try {
-          const cached = localStorage.getItem("qw_admin_products");
-          if (cached) localProducts = JSON.parse(cached);
-        } catch {}
-
-        const liveIds = new Set(allDbProducts.map((p) => p.id));
-        const merged = [
-          ...localProducts.filter((p) => !liveIds.has(p.id)),
-          ...allDbProducts,
-        ];
-        const converted = filterAndConvert(merged);
+        const converted = filterAndConvert(allDbProducts);
         setLiveDbProducts(converted);
       } catch (err) {
         console.warn("ProductCatalogView live DB fetch fallback:", err);
@@ -317,15 +288,8 @@ export default function ProductCatalogView({
   }, [itemFilter, currentCategorySubItems]);
 
   const filteredProducts = useMemo(() => {
-    const liveNames = new Set(
-      liveDbProducts.map((p) => p.name.toLowerCase().trim())
-    );
-    const combined = [
-      ...liveDbProducts,
-      ...category.products.filter(
-        (p) => !liveNames.has(p.name.toLowerCase().trim())
-      ),
-    ];
+    // Only products uploaded from the admin portal — no hard-coded placeholders
+    const combined = liveDbProducts;
 
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = (p: CatalogProduct) =>
@@ -366,7 +330,7 @@ export default function ProductCatalogView({
 
       return matchesSubcategory && matchesSearch(p);
     });
-  }, [itemFilter, isAllFilter, category.products, liveDbProducts, searchQuery]);
+  }, [itemFilter, isAllFilter, liveDbProducts, searchQuery]);
 
   // Mobile-only: the currently selected option (subcategory filter, or the
   // category itself when "All ..." is active). Rendered permanently inside

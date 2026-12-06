@@ -6,7 +6,6 @@ import CatalogUploader from "./CatalogUploader";
 import {
   ProductItem,
   SubcategoryItem,
-  DEFAULT_PRODUCTS,
   DEFAULT_SUBCATEGORIES,
   fetchProductsFromDb,
   fetchCategoriesFromDb,
@@ -40,10 +39,8 @@ const INITIAL_CATEGORIES = [
   "Custom Bags",
 ];
 
-const INITIAL_PRODUCTS: ProductItem[] = DEFAULT_PRODUCTS;
-
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<ProductItem[]>(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState<ProductItem[]>([]);
   const [categories, setCategories] = useState<string[]>(INITIAL_CATEGORIES);
   const [subcategories, setSubcategories] = useState<SubcategoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,6 +52,7 @@ export default function AdminProductsPage() {
   const [dbConnected, setDbConnected] = useState(false);
   const [isDbLoading, setIsDbLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [selectedSecFile1, setSelectedSecFile1] = useState<File | null>(null);
   const [selectedSecFile2, setSelectedSecFile2] = useState<File | null>(null);
@@ -123,18 +121,10 @@ export default function AdminProductsPage() {
           fetchSubcategoriesFromDb(),
         ]);
 
-        if (dbProds && dbProds.length > 0) {
-          let localProducts: ProductItem[] = [];
-          try {
-            const cached = localStorage.getItem("qw_admin_products");
-            if (cached) localProducts = JSON.parse(cached);
-          } catch {}
-
-          const liveIds = new Set(dbProds.map((p) => p.id));
-          const merged = [
-            ...localProducts.filter((p) => !liveIds.has(p.id)),
-            ...dbProds,
-          ];
+        {
+          // Show exactly what is in Supabase — that is what the website shows.
+          // (Merging browser-only cached items made unsaved products look live.)
+          const merged = dbProds || [];
           setProducts(merged);
           try {
             localStorage.setItem("qw_admin_products", JSON.stringify(merged));
@@ -449,6 +439,7 @@ export default function AdminProductsPage() {
       feature_image_1: "",
       feature_image_2: "",
     });
+    setSaveError(null);
     setIsAddModalOpen(true);
   };
 
@@ -457,6 +448,7 @@ export default function AdminProductsPage() {
     if (!formData.title.trim() || isSaving) return;
 
     setIsSaving(true);
+    setSaveError(null);
     let finalImageUrl = formData.image || "/images/triptych_leather_stitch.jpg";
     let finalSec1 = formData.secondary_image_1 || "";
     let finalSec2 = formData.secondary_image_2 || "";
@@ -466,51 +458,27 @@ export default function AdminProductsPage() {
 
     try {
       if (selectedFile) {
-        try {
-          finalImageUrl = await uploadProductImage(selectedFile);
-        } catch (uploadErr) {
-          console.warn("Storage upload failed, falling back to local image:", uploadErr);
-        }
+        finalImageUrl = await uploadProductImage(selectedFile);
       }
 
       if (selectedSecFile1) {
-        try {
-          finalSec1 = await uploadProductImage(selectedSecFile1);
-        } catch (uploadErr) {
-          console.warn("Secondary image 1 upload failed:", uploadErr);
-        }
+        finalSec1 = await uploadProductImage(selectedSecFile1);
       }
 
       if (selectedSecFile2) {
-        try {
-          finalSec2 = await uploadProductImage(selectedSecFile2);
-        } catch (uploadErr) {
-          console.warn("Secondary image 2 upload failed:", uploadErr);
-        }
+        finalSec2 = await uploadProductImage(selectedSecFile2);
       }
 
       if (selectedSecFile3) {
-        try {
-          finalSec3 = await uploadProductImage(selectedSecFile3);
-        } catch (uploadErr) {
-          console.warn("Secondary image 3 upload failed:", uploadErr);
-        }
+        finalSec3 = await uploadProductImage(selectedSecFile3);
       }
 
       if (selectedFeatFile1) {
-        try {
-          finalFeat1 = await uploadProductImage(selectedFeatFile1);
-        } catch (uploadErr) {
-          console.warn("Feature image 1 upload failed:", uploadErr);
-        }
+        finalFeat1 = await uploadProductImage(selectedFeatFile1);
       }
 
       if (selectedFeatFile2) {
-        try {
-          finalFeat2 = await uploadProductImage(selectedFeatFile2);
-        } catch (uploadErr) {
-          console.warn("Feature image 2 upload failed:", uploadErr);
-        }
+        finalFeat2 = await uploadProductImage(selectedFeatFile2);
       }
 
       const category = formData.category || (categories[0] || "Activewear");
@@ -521,40 +489,20 @@ export default function AdminProductsPage() {
       const longDescription = formData.long_description.trim();
       const secImages = [finalSec1, finalSec2, finalSec3].filter(Boolean);
 
-      let savedProd: ProductItem;
-      try {
-        savedProd = await addProductToDb({
-          title: formData.title.trim(),
-          description,
-          long_description: longDescription,
-          category,
-          subcategory,
-          image: finalImageUrl,
-          secondary_image_1: finalSec1,
-          secondary_image_2: finalSec2,
-          secondary_image_3: finalSec3,
-          secondary_images: secImages,
-          feature_image_1: finalFeat1,
-          feature_image_2: finalFeat2,
-        });
-      } catch (dbErr) {
-        console.warn("DB insert fallback to local:", dbErr);
-        savedProd = {
-          id: `prod-${Date.now()}`,
-          title: formData.title.trim(),
-          description,
-          long_description: longDescription,
-          category,
-          subcategory,
-          image: finalImageUrl,
-          secondary_image_1: finalSec1,
-          secondary_image_2: finalSec2,
-          secondary_image_3: finalSec3,
-          secondary_images: secImages,
-          feature_image_1: finalFeat1,
-          feature_image_2: finalFeat2,
-        };
-      }
+      const savedProd: ProductItem = await addProductToDb({
+        title: formData.title.trim(),
+        description,
+        long_description: longDescription,
+        category,
+        subcategory,
+        image: finalImageUrl,
+        secondary_image_1: finalSec1,
+        secondary_image_2: finalSec2,
+        secondary_image_3: finalSec3,
+        secondary_images: secImages,
+        feature_image_1: finalFeat1,
+        feature_image_2: finalFeat2,
+      });
 
       setStoredSubcategory(savedProd.id, savedProd.title, subcategory);
       setStoredProductExtras(savedProd.id, savedProd.title, {
@@ -575,6 +523,11 @@ export default function AdminProductsPage() {
       setSelectedSecFile3(null);
       setSelectedFeatFile1(null);
       setSelectedFeatFile2(null);
+    } catch (err: any) {
+      console.error("Saving the product failed:", err);
+      setSaveError(
+        `Saving the product failed — nothing was published to the website. ${err?.message || "Please check your connection and try again."}`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -618,6 +571,7 @@ export default function AdminProductsPage() {
       feature_image_1: feat1,
       feature_image_2: feat2,
     });
+    setSaveError(null);
     setIsEditModalOpen(true);
   };
 
@@ -626,6 +580,7 @@ export default function AdminProductsPage() {
     if (!activeProduct || !formData.title.trim() || isSaving) return;
 
     setIsSaving(true);
+    setSaveError(null);
     let finalImageUrl = formData.image || activeProduct.image;
     let finalSec1 = formData.secondary_image_1 || activeProduct.secondary_image_1 || "";
     let finalSec2 = formData.secondary_image_2 || activeProduct.secondary_image_2 || "";
@@ -635,51 +590,27 @@ export default function AdminProductsPage() {
 
     try {
       if (selectedFile) {
-        try {
-          finalImageUrl = await uploadProductImage(selectedFile);
-        } catch (uploadErr) {
-          console.warn("Storage upload failed, falling back:", uploadErr);
-        }
+        finalImageUrl = await uploadProductImage(selectedFile);
       }
 
       if (selectedSecFile1) {
-        try {
-          finalSec1 = await uploadProductImage(selectedSecFile1);
-        } catch (uploadErr) {
-          console.warn("Secondary image 1 upload failed:", uploadErr);
-        }
+        finalSec1 = await uploadProductImage(selectedSecFile1);
       }
 
       if (selectedSecFile2) {
-        try {
-          finalSec2 = await uploadProductImage(selectedSecFile2);
-        } catch (uploadErr) {
-          console.warn("Secondary image 2 upload failed:", uploadErr);
-        }
+        finalSec2 = await uploadProductImage(selectedSecFile2);
       }
 
       if (selectedSecFile3) {
-        try {
-          finalSec3 = await uploadProductImage(selectedSecFile3);
-        } catch (uploadErr) {
-          console.warn("Secondary image 3 upload failed:", uploadErr);
-        }
+        finalSec3 = await uploadProductImage(selectedSecFile3);
       }
 
       if (selectedFeatFile1) {
-        try {
-          finalFeat1 = await uploadProductImage(selectedFeatFile1);
-        } catch (uploadErr) {
-          console.warn("Feature image 1 upload failed:", uploadErr);
-        }
+        finalFeat1 = await uploadProductImage(selectedFeatFile1);
       }
 
       if (selectedFeatFile2) {
-        try {
-          finalFeat2 = await uploadProductImage(selectedFeatFile2);
-        } catch (uploadErr) {
-          console.warn("Feature image 2 upload failed:", uploadErr);
-        }
+        finalFeat2 = await uploadProductImage(selectedFeatFile2);
       }
 
       const category = formData.category || activeProduct.category;
@@ -690,7 +621,7 @@ export default function AdminProductsPage() {
       const longDescription = formData.long_description.trim();
       const secImages = [finalSec1, finalSec2, finalSec3].filter(Boolean);
 
-      try {
+      {
         await updateProductInDb(activeProduct.id, {
           title: formData.title.trim(),
           description,
@@ -705,8 +636,6 @@ export default function AdminProductsPage() {
           feature_image_1: finalFeat1,
           feature_image_2: finalFeat2,
         });
-      } catch (dbErr) {
-        console.warn("DB update fallback to local:", dbErr);
       }
 
       const updated = products.map((p) =>
@@ -749,6 +678,11 @@ export default function AdminProductsPage() {
       setSelectedSecFile3(null);
       setSelectedFeatFile1(null);
       setSelectedFeatFile2(null);
+    } catch (err: any) {
+      console.error("Updating the product failed:", err);
+      setSaveError(
+        `Updating the product failed — nothing was published to the website. ${err?.message || "Please check your connection and try again."}`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -757,22 +691,25 @@ export default function AdminProductsPage() {
   // Handlers for Remove
   const handleOpenRemove = (prod: ProductItem) => {
     setActiveProduct(prod);
+    setSaveError(null);
     setIsRemoveModalOpen(true);
   };
 
   const handleConfirmRemove = async () => {
     if (!activeProduct || isSaving) return;
     setIsSaving(true);
+    setSaveError(null);
     try {
-      try {
-        await removeProductFromDb(activeProduct.id);
-      } catch (dbErr) {
-        console.warn("DB delete fallback to local:", dbErr);
-      }
+      await removeProductFromDb(activeProduct.id);
       const updated = products.filter((p) => p.id !== activeProduct.id);
       saveProducts(updated);
       setIsRemoveModalOpen(false);
       setActiveProduct(null);
+    } catch (err: any) {
+      console.error("Deleting the product failed:", err);
+      setSaveError(
+        `Deleting the product failed — nothing was published to the website. ${err?.message || "Please check your connection and try again."}`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -975,6 +912,7 @@ export default function AdminProductsPage() {
 
   const handleSaveManageCats = async () => {
     setIsSaving(true);
+    setSaveError(null);
     try {
       // Find additions and update order for all draft categories
       for (let i = 0; i < draftCategories.length; i++) {
@@ -1441,6 +1379,14 @@ export default function AdminProductsPage() {
             </div>
 
             <form onSubmit={handleSaveAdd}>
+              {saveError && (
+                <div
+                  role="alert"
+                  style={{ background: "#fde8e8", color: "#9b1c1c", border: "1px solid #f8b4b4", borderRadius: 8, padding: "10px 12px", marginBottom: 16, fontSize: 14 }}
+                >
+                  {saveError}
+                </div>
+              )}
               {/* Field 1: PRIMARY PRODUCT IMAGE */}
               <div className="add-product-form-group">
                 <label className="add-product-label">PRIMARY SHOWCASE IMAGE</label>
@@ -1994,6 +1940,14 @@ export default function AdminProductsPage() {
             </div>
 
             <form onSubmit={handleSaveEdit}>
+              {saveError && (
+                <div
+                  role="alert"
+                  style={{ background: "#fde8e8", color: "#9b1c1c", border: "1px solid #f8b4b4", borderRadius: 8, padding: "10px 12px", marginBottom: 16, fontSize: 14 }}
+                >
+                  {saveError}
+                </div>
+              )}
               {/* Field 1: PRIMARY PRODUCT IMAGE */}
               <div className="add-product-form-group">
                 <label className="add-product-label">PRIMARY SHOWCASE IMAGE</label>
@@ -2554,6 +2508,14 @@ export default function AdminProductsPage() {
             >
               This action will remove the product from the catalog. You can always re-add it later.
             </p>
+            {saveError && (
+              <div
+                role="alert"
+                style={{ background: "#fde8e8", color: "#9b1c1c", border: "1px solid #f8b4b4", borderRadius: 8, padding: "10px 12px", marginBottom: 16, fontSize: 14 }}
+              >
+                {saveError}
+              </div>
+            )}
             <div className="add-product-footer">
               <button
                 type="button"
