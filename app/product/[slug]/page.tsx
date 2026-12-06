@@ -5,6 +5,7 @@ import {
   getProductDetailBySlug,
   buildProductDetail,
   slugify,
+  findProductRowBySlug,
   ProductDetailInfo,
 } from "@/lib/product-details";
 import { supabase } from "@/lib/supabase";
@@ -30,21 +31,8 @@ export const dynamicParams = true;
  */
 async function loadDbProductRow(slug: string): Promise<any | null> {
   try {
-    const clean = slugify(decodeURIComponent(slug));
     const { data: rows } = await supabase.from("products").select("*");
-    if (!rows || rows.length === 0) return null;
-
-    return (
-      rows.find((row: any) => {
-        if (slugify(row.title || "") === clean) return true;
-        const rTitle = (row.title || "").toLowerCase().trim();
-        return (
-          rTitle === slug.toLowerCase().trim() ||
-          (slug.length > 2 && rTitle.includes(slug.toLowerCase().trim())) ||
-          (slug.length > 2 && slug.toLowerCase().trim().includes(rTitle))
-        );
-      }) || null
-    );
+    return findProductRowBySlug(rows || [], slug);
   } catch {
     return null;
   }

@@ -41,6 +41,47 @@ export function slugify(str: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Pick the DB row a detail URL refers to. Exact id / slug / title matches
+ * always win; loose "contains" matching is only a last resort, so
+ * "/product/jackets" opens "Jackets", never "Sports jackets and teamwear".
+ */
+export function findProductRowBySlug<T extends { id?: string; title?: string }>(
+  rows: T[],
+  rawSlug: string,
+  id?: string
+): T | null {
+  if (!rows || rows.length === 0) return null;
+  let decoded = rawSlug || "";
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {}
+  const clean = slugify(decoded);
+  const lower = decoded.toLowerCase().trim();
+  const title = (r: T) => (r.title || "").toLowerCase().trim();
+
+  return (
+    (id ? rows.find((r) => r.id === id) : undefined) ||
+    rows.find((r) => r.id === decoded) ||
+    rows.find((r) => slugify(r.title || "") === clean) ||
+    rows.find((r) => title(r) === lower) ||
+    (clean.length > 2
+      ? rows
+          .filter((r) => {
+            const rs = slugify(r.title || "");
+            return rs.length > 2 && (rs.includes(clean) || clean.includes(rs));
+          })
+          // closest title length = most specific match
+          .sort(
+            (a, b) =>
+              Math.abs(slugify(a.title || "").length - clean.length) -
+              Math.abs(slugify(b.title || "").length - clean.length)
+          )[0]
+      : undefined) ||
+    null
+  );
+}
+
 /** Get a product's canonical URL slug */
 export function getProductSlug(item: { id?: string; title?: string; name?: string }): string {
   const name = item.title || item.name || item.id || "item";

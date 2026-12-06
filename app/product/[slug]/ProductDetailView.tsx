@@ -9,7 +9,11 @@ import ScrollProgress from "@/app/components/ScrollProgress";
 import RevealObserver from "@/app/components/RevealObserver";
 import Footer from "@/app/components/Footer";
 import QuoteModal from "@/app/components/QuoteModal";
-import { ProductDetailInfo, buildProductDetail } from "@/lib/product-details";
+import {
+  ProductDetailInfo,
+  buildProductDetail,
+  findProductRowBySlug,
+} from "@/lib/product-details";
 import { supabase } from "@/lib/supabase";
 import { extractMetaFromDescription } from "@/lib/products-service";
 
@@ -99,21 +103,11 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
         const { data: list } = await supabase.from("products").select("*");
 
         if (list && list.length > 0) {
-          const match = list.find((row) => {
-            if (cleanId && row.id === cleanId) return true;
-            const rTitle = (row.title || "").toLowerCase().trim();
-            const rSlug = rTitle
-              .replace(/&/g, "and")
-              .replace(/[^a-z0-9]+/g, "-")
-              .replace(/^-+|-+$/g, "");
-            return (
-              rTitle === cleanTitle ||
-              rSlug === cleanSlug ||
-              rSlug === cleanTitle ||
-              (cleanTitle.length > 2 && rTitle.includes(cleanTitle)) ||
-              (cleanTitle.length > 2 && cleanTitle.includes(rTitle))
-            );
-          });
+          const match = findProductRowBySlug(
+            list,
+            cleanSlug || cleanTitle,
+            cleanId || undefined
+          );
 
           if (match) {
             const { cleanDescription, extras } = extractMetaFromDescription(
