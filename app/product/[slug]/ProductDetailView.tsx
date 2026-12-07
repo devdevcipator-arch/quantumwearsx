@@ -166,6 +166,8 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
     "Custom Embroidery",
     "Woven & Care Labels",
   ]);
+  const [colorCode, setColorCode] = useState("");
+  const [sizes, setSizes] = useState("");
   const [notes, setNotes] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
@@ -192,7 +194,9 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
   };
 
   const whatsappMessage = encodeURIComponent(
-    `Hi QuantumWear X, I would like to request a factory quote for ${product.title} (${product.category}). Target quantity: ${quantity}.`
+    `Hi QuantumWear X, I would like to request a factory quote for ${product.title} (${product.category}). Target quantity: ${quantity}.` +
+      (colorCode.trim() ? ` Color code: ${colorCode.trim()}.` : "") +
+      (sizes.trim() ? ` Size: ${sizes.trim()}.` : "")
   );
 
   return (
@@ -555,6 +559,41 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
                       className="product-quote-input min-h-[44px]"
                       style={{ opacity: 0.8, cursor: "not-allowed" }}
                       value={`${product.category} · ${product.title}`}
+                    />
+                  </div>
+                </div>
+
+                {/* Color code & size picked from the charts above */}
+                <div className="product-quote-grid-pair">
+                  {/* Color Code (from the color chart above) */}
+                  <div className="product-quote-field">
+                    <label className="product-quote-label" htmlFor="pq-color">
+                      Color Code
+                    </label>
+                    <input
+                      id="pq-color"
+                      type="text"
+                      autoComplete="off"
+                      className="product-quote-input min-h-[44px]"
+                      placeholder="e.g. ABF #12, ABF #27 or Pantone 186 C"
+                      value={colorCode}
+                      onChange={(e) => setColorCode(e.target.value)}
+                    />
+                  </div>
+
+                  {/* Size (from the size chart above) */}
+                  <div className="product-quote-field">
+                    <label className="product-quote-label" htmlFor="pq-size">
+                      Size
+                    </label>
+                    <input
+                      id="pq-size"
+                      type="text"
+                      autoComplete="off"
+                      className="product-quote-input min-h-[44px]"
+                      placeholder="e.g. S, M, L, XL or M ×40, L ×60"
+                      value={sizes}
+                      onChange={(e) => setSizes(e.target.value)}
                     />
                   </div>
                 </div>
