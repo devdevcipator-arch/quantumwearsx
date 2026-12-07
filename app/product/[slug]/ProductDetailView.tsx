@@ -341,7 +341,7 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
           </div>
 
           {/* ================= 2-COLUMN SECTION IMAGES: COLOR CHART & SIZE CHART ================= */}
-          <div className="chart-intro mt-8 sm:mt-10 lg:mt-[48px]">
+          <div className="chart-intro">
             <span className="chart-intro-icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="13.5" cy="6.5" r="1.5" />
@@ -358,7 +358,7 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
             </p>
           </div>
           <div
-            className="product-view-sections-row flex flex-col sm:flex-row lg:grid lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-[28px] mt-4 sm:mt-5 w-full"
+            className="product-view-sections-row flex flex-col sm:flex-row lg:grid lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-[28px] w-full"
             aria-label="Color Chart and Size Chart"
           >
             {/* Left Column: Color Chart */}
