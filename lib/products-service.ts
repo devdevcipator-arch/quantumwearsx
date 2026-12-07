@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { getAdminDb } from "./supabase-admin-browser";
 
 export interface ProductItem {
   id: string;
@@ -646,7 +647,7 @@ export async function addProductToDb(product: {
   const encodedDesc = encodeMetaInDescription(product.description, chosenSub, extras);
 
   // Find category ID if exists
-  const { data: catData } = await supabase
+  const { data: catData } = await getAdminDb()
     .from("categories")
     .select("id")
     .eq("name", product.category)
@@ -655,7 +656,7 @@ export async function addProductToDb(product: {
   // Find subcategory ID if exists
   let subcategoryId: string | null = null;
   if (chosenSub) {
-    const { data: subData } = await supabase
+    const { data: subData } = await getAdminDb()
       .from("subcategories")
       .select("id")
       .eq("name", chosenSub)
@@ -690,7 +691,7 @@ export async function addProductToDb(product: {
     size_chart_image: feat2,
   };
 
-  let { data, error } = await supabase
+  let { data, error } = await getAdminDb()
     .from("products")
     .insert([insertPayload])
     .select()
@@ -703,7 +704,7 @@ export async function addProductToDb(product: {
     delete insertPayload.color_chart_image;
     delete insertPayload.size_chart_image;
 
-    const retryRes = await supabase
+    const retryRes = await getAdminDb()
       .from("products")
       .insert([insertPayload])
       .select()
@@ -722,7 +723,7 @@ export async function addProductToDb(product: {
     delete insertPayload.subcategory;
     delete insertPayload.subcategory_id;
 
-    const retryRes = await supabase
+    const retryRes = await getAdminDb()
       .from("products")
       .insert([insertPayload])
       .select()
@@ -820,7 +821,7 @@ export async function updateProductInDb(
 
   if (updates.category !== undefined) {
     payload.category = updates.category;
-    const { data: catData } = await supabase
+    const { data: catData } = await getAdminDb()
       .from("categories")
       .select("id")
       .eq("name", updates.category)
@@ -834,7 +835,7 @@ export async function updateProductInDb(
     payload.subcategory = updates.subcategory;
     const catName = updates.category;
     if (catName && updates.subcategory) {
-      const { data: subData } = await supabase
+      const { data: subData } = await getAdminDb()
         .from("subcategories")
         .select("id")
         .eq("name", updates.subcategory)
@@ -848,7 +849,7 @@ export async function updateProductInDb(
 
   if (updates.image !== undefined) payload.image = updates.image;
 
-  let { data, error } = await supabase
+  let { data, error } = await getAdminDb()
     .from("products")
     .update(payload)
     .eq("id", id)
@@ -862,7 +863,7 @@ export async function updateProductInDb(
     delete payload.color_chart_image;
     delete payload.size_chart_image;
 
-    const res = await supabase
+    const res = await getAdminDb()
       .from("products")
       .update(payload)
       .eq("id", id)
@@ -882,7 +883,7 @@ export async function updateProductInDb(
     delete payload.subcategory;
     delete payload.subcategory_id;
 
-    const res = await supabase
+    const res = await getAdminDb()
       .from("products")
       .update(payload)
       .eq("id", id)
@@ -940,7 +941,7 @@ export async function updateProductInDb(
 }
 
 export async function removeProductFromDb(id: string): Promise<boolean> {
-  const { error } = await supabase.from("products").delete().eq("id", id);
+  const { error } = await getAdminDb().from("products").delete().eq("id", id);
   if (error) {
     console.error("Error deleting product from Supabase:", error);
     throw error;
@@ -967,7 +968,7 @@ export async function fetchCategoriesFromDb(): Promise<string[]> {
 }
 
 export async function addCategoryToDb(name: string, displayOrder: number): Promise<string> {
-  const { data, error } = await supabase
+  const { data, error } = await getAdminDb()
     .from("categories")
     .insert([{ name, display_order: displayOrder }])
     .select()
@@ -981,7 +982,7 @@ export async function addCategoryToDb(name: string, displayOrder: number): Promi
 }
 
 export async function updateCategoryOrderInDb(name: string, displayOrder: number): Promise<boolean> {
-  const { error } = await supabase
+  const { error } = await getAdminDb()
     .from("categories")
     .update({ display_order: displayOrder })
     .eq("name", name);
@@ -990,7 +991,7 @@ export async function updateCategoryOrderInDb(name: string, displayOrder: number
 
 export async function renameCategoryInDb(oldName: string, newName: string): Promise<boolean> {
   // Update categories table
-  const { error: catError } = await supabase
+  const { error: catError } = await getAdminDb()
     .from("categories")
     .update({ name: newName })
     .eq("name", oldName);
@@ -1001,13 +1002,13 @@ export async function renameCategoryInDb(oldName: string, newName: string): Prom
   }
 
   // Update products referencing this category name
-  await supabase
+  await getAdminDb()
     .from("products")
     .update({ category: newName })
     .eq("category", oldName);
 
   // Update subcategories referencing this category name
-  await supabase
+  await getAdminDb()
     .from("subcategories")
     .update({ category: newName })
     .eq("category", oldName);
@@ -1016,14 +1017,14 @@ export async function renameCategoryInDb(oldName: string, newName: string): Prom
 }
 
 export async function deleteCategoryFromDb(name: string): Promise<boolean> {
-  const { error } = await supabase.from("categories").delete().eq("name", name);
+  const { error } = await getAdminDb().from("categories").delete().eq("name", name);
   if (error) {
     console.error("Error deleting category from Supabase:", error);
     throw error;
   }
 
   // Also remove subcategories linked to this category
-  await supabase.from("subcategories").delete().eq("category", name);
+  await getAdminDb().from("subcategories").delete().eq("category", name);
 
   return true;
 }
@@ -1083,7 +1084,7 @@ export async function addSubcategoryToDb(
   category: string,
   displayOrder?: number
 ): Promise<SubcategoryItem> {
-  const { data: catData } = await supabase
+  const { data: catData } = await getAdminDb()
     .from("categories")
     .select("id")
     .eq("name", category)
@@ -1096,7 +1097,7 @@ export async function addSubcategoryToDb(
     display_order: displayOrder || 0,
   };
 
-  const { data, error } = await supabase
+  const { data, error } = await getAdminDb()
     .from("subcategories")
     .insert([payload])
     .select()
@@ -1129,7 +1130,7 @@ export async function renameSubcategoryInDb(
   newName: string,
   category: string
 ): Promise<boolean> {
-  const { error: subError } = await supabase
+  const { error: subError } = await getAdminDb()
     .from("subcategories")
     .update({ name: newName })
     .eq("name", oldName)
@@ -1140,7 +1141,7 @@ export async function renameSubcategoryInDb(
   }
 
   // Also update products referencing this subcategory
-  await supabase
+  await getAdminDb()
     .from("products")
     .update({ subcategory: newName })
     .eq("subcategory", oldName)
@@ -1153,7 +1154,7 @@ export async function deleteSubcategoryFromDb(
   name: string,
   category: string
 ): Promise<boolean> {
-  const { error } = await supabase
+  const { error } = await getAdminDb()
     .from("subcategories")
     .delete()
     .eq("name", name)
@@ -1164,7 +1165,7 @@ export async function deleteSubcategoryFromDb(
   }
 
   // Clear subcategory on products that used this subcategory
-  await supabase
+  await getAdminDb()
     .from("products")
     .update({ subcategory: null, subcategory_id: null })
     .eq("subcategory", name)
@@ -1182,7 +1183,7 @@ export async function uploadProductImage(file: File): Promise<string> {
   const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
   const filePath = `products/${fileName}`;
 
-  const { error: uploadError } = await supabase.storage
+  const { error: uploadError } = await getAdminDb().storage
     .from("product-images")
     .upload(filePath, file, {
       cacheControl: "3600",
@@ -1194,7 +1195,7 @@ export async function uploadProductImage(file: File): Promise<string> {
     throw uploadError;
   }
 
-  const { data: publicUrlData } = supabase.storage
+  const { data: publicUrlData } = getAdminDb().storage
     .from("product-images")
     .getPublicUrl(filePath);
 
