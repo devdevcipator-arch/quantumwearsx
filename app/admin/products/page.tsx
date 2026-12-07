@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CatalogUploader from "./CatalogUploader";
+import ChartImagesSection, { ChartSlot } from "./ChartImagesSection";
+import { parseChartImages, serializeChartImages } from "@/lib/chart-images";
 import {
   ProductItem,
   SubcategoryItem,
@@ -57,8 +59,9 @@ export default function AdminProductsPage() {
   const [selectedSecFile1, setSelectedSecFile1] = useState<File | null>(null);
   const [selectedSecFile2, setSelectedSecFile2] = useState<File | null>(null);
   const [selectedSecFile3, setSelectedSecFile3] = useState<File | null>(null);
-  const [selectedFeatFile1, setSelectedFeatFile1] = useState<File | null>(null);
-  const [selectedFeatFile2, setSelectedFeatFile2] = useState<File | null>(null);
+  // Color chart / size chart images (up to 4 each)
+  const [colorChartSlots, setColorChartSlots] = useState<ChartSlot[]>([]);
+  const [sizeChartSlots, setSizeChartSlots] = useState<ChartSlot[]>([]);
 
   // Modals state
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -82,17 +85,11 @@ export default function AdminProductsPage() {
   const addSecFileRef1 = useRef<HTMLInputElement>(null);
   const addSecFileRef2 = useRef<HTMLInputElement>(null);
   const addSecFileRef3 = useRef<HTMLInputElement>(null);
-  const addFeatFileRef1 = useRef<HTMLInputElement>(null);
-  const addFeatFileRef2 = useRef<HTMLInputElement>(null);
-  const addFeatDualFileRef = useRef<HTMLInputElement>(null);
 
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const editSecFileRef1 = useRef<HTMLInputElement>(null);
   const editSecFileRef2 = useRef<HTMLInputElement>(null);
   const editSecFileRef3 = useRef<HTMLInputElement>(null);
-  const editFeatFileRef1 = useRef<HTMLInputElement>(null);
-  const editFeatFileRef2 = useRef<HTMLInputElement>(null);
-  const editFeatDualFileRef = useRef<HTMLInputElement>(null);
 
   // Form states for Add/Edit
   const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
@@ -250,57 +247,12 @@ export default function AdminProductsPage() {
     }
   };
 
-  // Feature/Section images (Color Chart & Size Chart) upload handler
-  const handleFeatImageUpload = (slot: 1 | 2, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const previewUrl = URL.createObjectURL(file);
-      if (slot === 1) {
-        setSelectedFeatFile1(file);
-        setFormData((prev) => ({ ...prev, feature_image_1: previewUrl }));
-      } else if (slot === 2) {
-        setSelectedFeatFile2(file);
-        setFormData((prev) => ({ ...prev, feature_image_2: previewUrl }));
-      }
-    }
-  };
-
-  // Simultaneous dual uploader handler for both Color Chart & Size Chart
-  const handleSimultaneousFeatUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    if (files[0]) {
-      const file1 = files[0];
-      setSelectedFeatFile1(file1);
-      const url1 = URL.createObjectURL(file1);
-      setFormData((prev) => ({ ...prev, feature_image_1: url1 }));
-    }
-
-    if (files[1]) {
-      const file2 = files[1];
-      setSelectedFeatFile2(file2);
-      const url2 = URL.createObjectURL(file2);
-      setFormData((prev) => ({ ...prev, feature_image_2: url2 }));
-    }
-  };
-
-  const handleRemoveFeatImage = (slot: 1 | 2) => {
-    if (slot === 1) {
-      setSelectedFeatFile1(null);
-      setFormData((prev) => ({ ...prev, feature_image_1: "" }));
-      if (addFeatFileRef1.current) addFeatFileRef1.current.value = "";
-      if (editFeatFileRef1.current) editFeatFileRef1.current.value = "";
-      if (addFeatDualFileRef.current) addFeatDualFileRef.current.value = "";
-      if (editFeatDualFileRef.current) editFeatDualFileRef.current.value = "";
-    } else if (slot === 2) {
-      setSelectedFeatFile2(null);
-      setFormData((prev) => ({ ...prev, feature_image_2: "" }));
-      if (addFeatFileRef2.current) addFeatFileRef2.current.value = "";
-      if (editFeatFileRef2.current) editFeatFileRef2.current.value = "";
-      if (addFeatDualFileRef.current) addFeatDualFileRef.current.value = "";
-      if (editFeatDualFileRef.current) editFeatDualFileRef.current.value = "";
-    }
+  // Upload new chart images (existing ones keep their URL) and serialize for storage
+  const uploadChartSlots = async (slots: ChartSlot[]) => {
+    const urls = await Promise.all(
+      slots.map((slot) => (slot.file ? uploadProductImage(slot.file) : Promise.resolve(slot.url)))
+    );
+    return serializeChartImages(urls);
   };
 
   // Handle category change in forms to sync default subcategory
@@ -420,8 +372,8 @@ export default function AdminProductsPage() {
     setSelectedSecFile1(null);
     setSelectedSecFile2(null);
     setSelectedSecFile3(null);
-    setSelectedFeatFile1(null);
-    setSelectedFeatFile2(null);
+    setColorChartSlots([]);
+    setSizeChartSlots([]);
     const initialCat = categories[0] || "Activewear";
     const matchingSubs = subcategories.filter(
       (s) => s.category.toLowerCase() === initialCat.toLowerCase()
@@ -453,8 +405,6 @@ export default function AdminProductsPage() {
     let finalSec1 = formData.secondary_image_1 || "";
     let finalSec2 = formData.secondary_image_2 || "";
     let finalSec3 = formData.secondary_image_3 || "";
-    let finalFeat1 = formData.feature_image_1 || "";
-    let finalFeat2 = formData.feature_image_2 || "";
 
     try {
       if (selectedFile) {
@@ -473,13 +423,8 @@ export default function AdminProductsPage() {
         finalSec3 = await uploadProductImage(selectedSecFile3);
       }
 
-      if (selectedFeatFile1) {
-        finalFeat1 = await uploadProductImage(selectedFeatFile1);
-      }
-
-      if (selectedFeatFile2) {
-        finalFeat2 = await uploadProductImage(selectedFeatFile2);
-      }
+      const finalFeat1 = await uploadChartSlots(colorChartSlots);
+      const finalFeat2 = await uploadChartSlots(sizeChartSlots);
 
       const category = formData.category || (categories[0] || "Activewear");
       const subcategory = formData.subcategory || "";
@@ -521,8 +466,8 @@ export default function AdminProductsPage() {
       setSelectedSecFile1(null);
       setSelectedSecFile2(null);
       setSelectedSecFile3(null);
-      setSelectedFeatFile1(null);
-      setSelectedFeatFile2(null);
+      setColorChartSlots([]);
+      setSizeChartSlots([]);
     } catch (err: any) {
       console.error("Saving the product failed:", err);
       setSaveError(
@@ -539,8 +484,8 @@ export default function AdminProductsPage() {
     setSelectedSecFile1(null);
     setSelectedSecFile2(null);
     setSelectedSecFile3(null);
-    setSelectedFeatFile1(null);
-    setSelectedFeatFile2(null);
+    setColorChartSlots([]);
+    setSizeChartSlots([]);
     setActiveProduct(prod);
 
     const metaDesc = extractMetaFromDescription(prod.description || "");
@@ -571,6 +516,8 @@ export default function AdminProductsPage() {
       feature_image_1: feat1,
       feature_image_2: feat2,
     });
+    setColorChartSlots(parseChartImages(feat1).map((url) => ({ url })));
+    setSizeChartSlots(parseChartImages(feat2).map((url) => ({ url })));
     setSaveError(null);
     setIsEditModalOpen(true);
   };
@@ -585,8 +532,6 @@ export default function AdminProductsPage() {
     let finalSec1 = formData.secondary_image_1 || activeProduct.secondary_image_1 || "";
     let finalSec2 = formData.secondary_image_2 || activeProduct.secondary_image_2 || "";
     let finalSec3 = formData.secondary_image_3 || activeProduct.secondary_image_3 || "";
-    let finalFeat1 = formData.feature_image_1 || activeProduct.feature_image_1 || "";
-    let finalFeat2 = formData.feature_image_2 || activeProduct.feature_image_2 || "";
 
     try {
       if (selectedFile) {
@@ -605,13 +550,8 @@ export default function AdminProductsPage() {
         finalSec3 = await uploadProductImage(selectedSecFile3);
       }
 
-      if (selectedFeatFile1) {
-        finalFeat1 = await uploadProductImage(selectedFeatFile1);
-      }
-
-      if (selectedFeatFile2) {
-        finalFeat2 = await uploadProductImage(selectedFeatFile2);
-      }
+      const finalFeat1 = await uploadChartSlots(colorChartSlots);
+      const finalFeat2 = await uploadChartSlots(sizeChartSlots);
 
       const category = formData.category || activeProduct.category;
       const subcategory = formData.subcategory || "";
@@ -676,8 +616,8 @@ export default function AdminProductsPage() {
       setSelectedSecFile1(null);
       setSelectedSecFile2(null);
       setSelectedSecFile3(null);
-      setSelectedFeatFile1(null);
-      setSelectedFeatFile2(null);
+      setColorChartSlots([]);
+      setSizeChartSlots([]);
     } catch (err: any) {
       console.error("Updating the product failed:", err);
       setSaveError(
@@ -1584,166 +1524,21 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              {/* Field 1c: TWO DEDICATED PICTURE UPLOADERS: COLOR CHART & SIZE CHART */}
-              <div className="add-product-form-group add-product-charts-section">
-                <div className="add-product-charts-header">
-                  <div>
-                    <label className="add-product-label" style={{ marginBottom: "2px" }}>
-                      COLOR CHART &amp; SIZE CHART PICTURE UPLOADERS
-                    </label>
-                    <p style={{ fontSize: "11.5px", color: "#8a8a9e", margin: 0 }}>
-                      Upload custom images for the two sections displayed above the quote form.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="add-product-simultaneous-btn"
-                    onClick={() => addFeatDualFileRef.current?.click()}
-                    title="Select 2 images from your computer at once"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    <span>UPLOAD BOTH SIMULTANEOUSLY</span>
-                  </button>
-                  <input
-                    type="file"
-                    ref={addFeatDualFileRef}
-                    accept="image/*"
-                    multiple
-                    style={{ display: "none" }}
-                    onChange={handleSimultaneousFeatUpload}
-                  />
-                </div>
-
-                <div className="add-product-charts-grid">
-                  {/* Uploader 1: COLOR CHART */}
-                  <div className="add-product-chart-card">
-                    <div className="add-product-chart-card-header">
-                      <div className="add-product-chart-tag">
-                        <span className="add-product-chart-dot red" />
-                        <span>COLOR CHART (LEFT SECTION)</span>
-                      </div>
-                      {formData.feature_image_1 && (
-                        <button
-                          type="button"
-                          className="add-product-chart-remove-btn"
-                          onClick={() => handleRemoveFeatImage(1)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div
-                      className={`add-product-chart-dropzone ${formData.feature_image_1 ? "has-image" : ""}`}
-                      onClick={() => addFeatFileRef1.current?.click()}
-                    >
-                      {formData.feature_image_1 ? (
-                        <>
-                          <img
-                            src={formData.feature_image_1}
-                            alt="Color Chart Preview"
-                            className="add-product-chart-img-preview"
-                          />
-                          <div className="add-product-chart-hover-overlay">
-                            <span className="add-product-chart-change-pill">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                                <circle cx="12" cy="13" r="4" />
-                              </svg>
-                              Change Color Chart Image
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="add-product-chart-empty">
-                          <div className="add-product-chart-icon-wrap">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                              <circle cx="8.5" cy="8.5" r="1.5" />
-                              <polyline points="21 15 16 10 5 21" />
-                            </svg>
-                          </div>
-                          <span className="add-product-chart-title">Upload Color Chart</span>
-                          <span className="add-product-chart-sub">Click to browse or drop image</span>
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        ref={addFeatFileRef1}
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFeatImageUpload(1, e)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Uploader 2: SIZE CHART */}
-                  <div className="add-product-chart-card">
-                    <div className="add-product-chart-card-header">
-                      <div className="add-product-chart-tag">
-                        <span className="add-product-chart-dot red" />
-                        <span>SIZE CHART (RIGHT SECTION)</span>
-                      </div>
-                      {formData.feature_image_2 && (
-                        <button
-                          type="button"
-                          className="add-product-chart-remove-btn"
-                          onClick={() => handleRemoveFeatImage(2)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div
-                      className={`add-product-chart-dropzone ${formData.feature_image_2 ? "has-image" : ""}`}
-                      onClick={() => addFeatFileRef2.current?.click()}
-                    >
-                      {formData.feature_image_2 ? (
-                        <>
-                          <img
-                            src={formData.feature_image_2}
-                            alt="Size Chart Preview"
-                            className="add-product-chart-img-preview"
-                          />
-                          <div className="add-product-chart-hover-overlay">
-                            <span className="add-product-chart-change-pill">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                                <circle cx="12" cy="13" r="4" />
-                              </svg>
-                              Change Size Chart Image
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="add-product-chart-empty">
-                          <div className="add-product-chart-icon-wrap">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                              <circle cx="8.5" cy="8.5" r="1.5" />
-                              <polyline points="21 15 16 10 5 21" />
-                            </svg>
-                          </div>
-                          <span className="add-product-chart-title">Upload Size Chart</span>
-                          <span className="add-product-chart-sub">Click to browse or drop image</span>
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        ref={addFeatFileRef2}
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFeatImageUpload(2, e)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Field 1c: COLOR CHART & SIZE CHART IMAGES (up to 4 each) */}
+              <ChartImagesSection
+                title="Color Chart"
+                description="Up to 4 images, shown as a scrollable gallery in the Color Chart section of the product page."
+                slots={colorChartSlots}
+                onChange={setColorChartSlots}
+                disabled={isSaving}
+              />
+              <ChartImagesSection
+                title="Size Chart"
+                description="Up to 4 images, shown as a scrollable gallery in the Size Chart section of the product page."
+                slots={sizeChartSlots}
+                onChange={setSizeChartSlots}
+                disabled={isSaving}
+              />
 
               {/* Field 2: PRODUCT NAME */}
               <div className="add-product-form-group">
@@ -2145,166 +1940,21 @@ export default function AdminProductsPage() {
                 </div>
               </div>
 
-              {/* Field 1c: TWO DEDICATED PICTURE UPLOADERS: COLOR CHART & SIZE CHART */}
-              <div className="add-product-form-group add-product-charts-section">
-                <div className="add-product-charts-header">
-                  <div>
-                    <label className="add-product-label" style={{ marginBottom: "2px" }}>
-                      COLOR CHART &amp; SIZE CHART PICTURE UPLOADERS
-                    </label>
-                    <p style={{ fontSize: "11.5px", color: "#8a8a9e", margin: 0 }}>
-                      Upload custom images for the two sections displayed above the quote form.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="add-product-simultaneous-btn"
-                    onClick={() => editFeatDualFileRef.current?.click()}
-                    title="Select 2 images from your computer at once"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="17 8 12 3 7 8" />
-                      <line x1="12" y1="3" x2="12" y2="15" />
-                    </svg>
-                    <span>UPLOAD BOTH SIMULTANEOUSLY</span>
-                  </button>
-                  <input
-                    type="file"
-                    ref={editFeatDualFileRef}
-                    accept="image/*"
-                    multiple
-                    style={{ display: "none" }}
-                    onChange={handleSimultaneousFeatUpload}
-                  />
-                </div>
-
-                <div className="add-product-charts-grid">
-                  {/* Uploader 1: COLOR CHART */}
-                  <div className="add-product-chart-card">
-                    <div className="add-product-chart-card-header">
-                      <div className="add-product-chart-tag">
-                        <span className="add-product-chart-dot red" />
-                        <span>COLOR CHART (LEFT SECTION)</span>
-                      </div>
-                      {formData.feature_image_1 && (
-                        <button
-                          type="button"
-                          className="add-product-chart-remove-btn"
-                          onClick={() => handleRemoveFeatImage(1)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div
-                      className={`add-product-chart-dropzone ${formData.feature_image_1 ? "has-image" : ""}`}
-                      onClick={() => editFeatFileRef1.current?.click()}
-                    >
-                      {formData.feature_image_1 ? (
-                        <>
-                          <img
-                            src={formData.feature_image_1}
-                            alt="Color Chart Preview"
-                            className="add-product-chart-img-preview"
-                          />
-                          <div className="add-product-chart-hover-overlay">
-                            <span className="add-product-chart-change-pill">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                                <circle cx="12" cy="13" r="4" />
-                              </svg>
-                              Change Color Chart Image
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="add-product-chart-empty">
-                          <div className="add-product-chart-icon-wrap">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                              <circle cx="8.5" cy="8.5" r="1.5" />
-                              <polyline points="21 15 16 10 5 21" />
-                            </svg>
-                          </div>
-                          <span className="add-product-chart-title">Upload Color Chart</span>
-                          <span className="add-product-chart-sub">Click to browse or drop image</span>
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        ref={editFeatFileRef1}
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFeatImageUpload(1, e)}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Uploader 2: SIZE CHART */}
-                  <div className="add-product-chart-card">
-                    <div className="add-product-chart-card-header">
-                      <div className="add-product-chart-tag">
-                        <span className="add-product-chart-dot red" />
-                        <span>SIZE CHART (RIGHT SECTION)</span>
-                      </div>
-                      {formData.feature_image_2 && (
-                        <button
-                          type="button"
-                          className="add-product-chart-remove-btn"
-                          onClick={() => handleRemoveFeatImage(2)}
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div
-                      className={`add-product-chart-dropzone ${formData.feature_image_2 ? "has-image" : ""}`}
-                      onClick={() => editFeatFileRef2.current?.click()}
-                    >
-                      {formData.feature_image_2 ? (
-                        <>
-                          <img
-                            src={formData.feature_image_2}
-                            alt="Size Chart Preview"
-                            className="add-product-chart-img-preview"
-                          />
-                          <div className="add-product-chart-hover-overlay">
-                            <span className="add-product-chart-change-pill">
-                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                                <circle cx="12" cy="13" r="4" />
-                              </svg>
-                              Change Size Chart Image
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="add-product-chart-empty">
-                          <div className="add-product-chart-icon-wrap">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-                              <circle cx="8.5" cy="8.5" r="1.5" />
-                              <polyline points="21 15 16 10 5 21" />
-                            </svg>
-                          </div>
-                          <span className="add-product-chart-title">Upload Size Chart</span>
-                          <span className="add-product-chart-sub">Click to browse or drop image</span>
-                        </div>
-                      )}
-                      <input
-                        type="file"
-                        ref={editFeatFileRef2}
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => handleFeatImageUpload(2, e)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
+              {/* Field 1c: COLOR CHART & SIZE CHART IMAGES (up to 4 each) */}
+              <ChartImagesSection
+                title="Color Chart"
+                description="Up to 4 images, shown as a scrollable gallery in the Color Chart section of the product page."
+                slots={colorChartSlots}
+                onChange={setColorChartSlots}
+                disabled={isSaving}
+              />
+              <ChartImagesSection
+                title="Size Chart"
+                description="Up to 4 images, shown as a scrollable gallery in the Size Chart section of the product page."
+                slots={sizeChartSlots}
+                onChange={setSizeChartSlots}
+                disabled={isSaving}
+              />
 
               {/* Field 2: PRODUCT NAME */}
               <div className="add-product-form-group">

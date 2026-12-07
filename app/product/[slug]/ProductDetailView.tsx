@@ -16,6 +16,7 @@ import {
 } from "@/lib/product-details";
 import { supabase } from "@/lib/supabase";
 import { extractMetaFromDescription } from "@/lib/products-service";
+import ChartGallery from "./ChartGallery";
 
 interface ProductDetailViewProps {
   product: ProductDetailInfo;
@@ -359,13 +360,11 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
                   <span>COLOR CHART</span>
                 </div>
                 <div className="product-view-section-media absolute inset-0 w-full h-full overflow-hidden">
-                  <img
-                    src={product.featureImage1 || "/images/hero_factory_sewing.jpg"}
+                  <ChartGallery
+                    value={product.featureImage1}
+                    fallback="/images/hero_factory_sewing.jpg"
                     alt={`${product.title} color chart`}
-                    className="product-view-section-img w-full h-full object-cover block"
-                    loading="lazy"
                   />
-                  <div className="product-view-section-gradient absolute inset-0 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -385,13 +384,11 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
                   <span>SIZE CHART</span>
                 </div>
                 <div className="product-view-section-media absolute inset-0 w-full h-full overflow-hidden">
-                  <img
-                    src={product.featureImage2 || "/images/triptych_embroidery.jpg"}
+                  <ChartGallery
+                    value={product.featureImage2}
+                    fallback="/images/triptych_embroidery.jpg"
                     alt={`${product.title} size chart`}
-                    className="product-view-section-img w-full h-full object-cover block"
-                    loading="lazy"
                   />
-                  <div className="product-view-section-gradient absolute inset-0 pointer-events-none" />
                 </div>
               </div>
             </div>
