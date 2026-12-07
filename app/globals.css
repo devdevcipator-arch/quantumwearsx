@@ -10508,3 +10508,25 @@ input[type="search"]::-webkit-search-results-decoration {
     padding: 14px;
   }
 }
+
+/* Product page: stack the Color Chart and Size Chart cards on phones and small
+   tablets. The plain .product-view-sections-row grid rule overrides the Tailwind
+   flex-col classes, so the column count has to be set here. */
+@media (max-width: 767px) {
+  .product-view-sections-row {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .product-view-section-card {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+  .product-view-section-header-bar {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+}
