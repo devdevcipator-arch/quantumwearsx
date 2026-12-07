@@ -227,13 +227,13 @@ export default function CatalogUploader({ categories = [] }: CatalogUploaderProp
       setUploadStage("Publishing catalog...");
       const data = await catalogAction({
         action: "publish",
-        path: prep.path,
+        id: prep.id,
         fileName: pdfFile.name,
         size: pdfFile.size,
         title: catalogTitle,
         category: catalogCategory,
         version: catalogVersion,
-        makePrimary,
+        makePrimary: makePrimary || catalogs.length === 0,
       });
 
       setUploadProgress(100);

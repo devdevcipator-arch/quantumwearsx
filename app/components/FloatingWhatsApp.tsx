@@ -1,13 +1,12 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import CatalogPicker from "./CatalogPicker";
 
 const WHATSAPP_NUMBER = "923314092799";
 const WHATSAPP_MESSAGE = encodeURIComponent(
   "Hi QuantumWear X, I would like to discuss a custom manufacturing inquiry."
 );
-const CATALOG_DOWNLOAD_URL = "/api/catalog/download";
-const CATALOG_FILENAME = "QuantumWearX-B2B-Catalog.pdf";
 
 export default function FloatingWhatsApp() {
   const pathname = usePathname();
@@ -19,36 +18,8 @@ export default function FloatingWhatsApp() {
 
   return (
     <aside className="floating-actions-container" aria-label="Quick Actions">
-      {/* 1. Catalog Download Floating Button (Above WhatsApp) */}
-      <a
-        href={CATALOG_DOWNLOAD_URL}
-        download={CATALOG_FILENAME}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="floating-action-btn floating-catalog-btn"
-        aria-label="Download B2B Product Catalog (PDF)"
-        title="Download Catalog (PDF)"
-      >
-        <svg
-          className="floating-catalog-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          {/* Catalog booklet spine and cover */}
-          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5z" />
-          {/* Download arrow inside */}
-          <line x1="12" y1="6" x2="12" y2="14" />
-          <polyline points="9 11 12 14 15 11" />
-          {/* Bottom tray/line */}
-          <line x1="9" y1="17" x2="15" y2="17" />
-        </svg>
-        <span className="floating-action-tooltip">Download Catalog (PDF)</span>
-      </a>
+      {/* 1. Catalog picker (above WhatsApp) */}
+      <CatalogPicker />
 
       {/* 2. WhatsApp Floating Button (Below Catalog) */}
       <a

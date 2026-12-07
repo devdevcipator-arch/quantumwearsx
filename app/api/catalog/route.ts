@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 import {
   CATALOG_BUCKET,
-  CATALOG_FOLDER,
-  CatalogEntry,
-  formatBytes,
+  ID_PATTERN,
+  deleteCatalog,
+  findUploadedPdf,
   loadCatalogs,
-  saveCatalogs,
-  sortCatalogs,
+  pdfPath,
+  setPrimary,
+  writeDetails,
 } from "@/lib/catalog-store";
 
 export const dynamic = "force-dynamic";
@@ -25,14 +26,15 @@ function slugify(name: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "")
-      .slice(0, 60) || "catalog"
+      .slice(0, 60)
+      .replace(/-+$/g, "") || "catalog"
   );
 }
 
 // Public: list published catalogs.
 export async function GET() {
   try {
-    const catalogs = sortCatalogs(await loadCatalogs(getSupabaseAdmin()));
+    const catalogs = await loadCatalogs(getSupabaseAdmin());
     return NextResponse.json({
       success: true,
       catalogs,
@@ -54,6 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   const supabase = getSupabaseAdmin();
+  const id = typeof body.id === "string" ? body.id : "";
 
   try {
     switch (body.action) {
@@ -71,74 +74,49 @@ export async function POST(req: NextRequest) {
           // already exists
         }
 
-        const path = `${CATALOG_FOLDER}/${Date.now()}-${slugify(fileName)}.pdf`;
+        const newId = `${Date.now()}-${slugify(fileName)}`;
         const { data, error } = await supabase.storage
           .from(CATALOG_BUCKET)
-          .createSignedUploadUrl(path);
+          .createSignedUploadUrl(pdfPath(newId));
         if (error || !data) throw new Error(error?.message || "Could not start upload");
-        return NextResponse.json({ success: true, path: data.path, signedUrl: data.signedUrl });
+        return NextResponse.json({ success: true, id: newId, signedUrl: data.signedUrl });
       }
 
-      // 2. After the upload, record the catalog in the list.
+      // 2. After the upload, save the catalog's details.
       case "publish": {
-        const path = String(body.path || "");
-        if (!path.startsWith(`${CATALOG_FOLDER}/`) || path.includes("..")) {
-          return fail("Invalid file path");
-        }
-        const objectName = path.slice(CATALOG_FOLDER.length + 1);
-        const { data: found } = await supabase.storage
-          .from(CATALOG_BUCKET)
-          .list(CATALOG_FOLDER, { search: objectName });
-        const file = found?.find((f) => f.name === objectName);
+        if (!ID_PATTERN.test(id)) return fail("Invalid catalog id");
+        const file = await findUploadedPdf(supabase, id);
         if (!file) return fail("Uploaded file was not found. Please upload again.");
 
-        const size = file.metadata?.size || Number(body.size) || 0;
-        const { data: pub } = supabase.storage.from(CATALOG_BUCKET).getPublicUrl(path);
-        const catalogs = await loadCatalogs(supabase);
-        if (catalogs.some((c) => c.path === path)) return fail("Catalog already published");
-
-        const makePrimary = Boolean(body.makePrimary) || catalogs.length === 0;
-        if (makePrimary) catalogs.forEach((c) => (c.isPrimary = false));
-
-        const entry: CatalogEntry = {
-          id: crypto.randomUUID(),
-          path,
-          fileName: String(body.fileName || objectName),
-          displayName: String(body.title || "").trim() || String(body.fileName || "Catalog").replace(/\.pdf$/i, ""),
-          url: pub.publicUrl,
-          size,
-          sizeFormatted: formatBytes(size),
+        const fileName = String(body.fileName || `${id}.pdf`).slice(0, 200);
+        await writeDetails(supabase, id, {
+          fileName,
+          displayName:
+            String(body.title || "").trim().slice(0, 200) || fileName.replace(/\.pdf$/i, ""),
+          category: String(body.category || "All Categories").slice(0, 100),
+          version: String(body.version || "").trim().slice(0, 60),
           uploadedAt: new Date().toISOString(),
-          category: String(body.category || "All Categories"),
-          version: String(body.version || "").trim(),
-          isPrimary: makePrimary,
-        };
-        catalogs.push(entry);
-        await saveCatalogs(supabase, catalogs);
-        return NextResponse.json({ success: true, catalog: entry, catalogs: sortCatalogs(catalogs) });
+        });
+        if (body.makePrimary) await setPrimary(supabase, id);
+
+        const catalogs = await loadCatalogs(supabase);
+        return NextResponse.json({
+          success: true,
+          catalog: catalogs.find((c) => c.id === id) || null,
+          catalogs,
+        });
       }
 
       case "set-primary": {
-        const catalogs = await loadCatalogs(supabase);
-        if (!catalogs.some((c) => c.id === body.id)) return fail("Catalog not found", 404);
-        catalogs.forEach((c) => (c.isPrimary = c.id === body.id));
-        await saveCatalogs(supabase, catalogs);
-        return NextResponse.json({ success: true, catalogs: sortCatalogs(catalogs) });
+        if (!ID_PATTERN.test(id)) return fail("Invalid catalog id");
+        await setPrimary(supabase, id);
+        return NextResponse.json({ success: true, catalogs: await loadCatalogs(supabase) });
       }
 
       case "delete": {
-        let catalogs = await loadCatalogs(supabase);
-        const target = catalogs.find((c) => c.id === body.id);
-        if (!target) return fail("Catalog not found", 404);
-
-        await supabase.storage.from(CATALOG_BUCKET).remove([target.path]);
-        catalogs = catalogs.filter((c) => c.id !== target.id);
-        // If the website download was removed, the newest remaining one takes over.
-        if (target.isPrimary && catalogs.length) {
-          sortCatalogs(catalogs)[0].isPrimary = true;
-        }
-        await saveCatalogs(supabase, catalogs);
-        return NextResponse.json({ success: true, catalogs: sortCatalogs(catalogs) });
+        if (!ID_PATTERN.test(id)) return fail("Invalid catalog id");
+        await deleteCatalog(supabase, id);
+        return NextResponse.json({ success: true, catalogs: await loadCatalogs(supabase) });
       }
 
       default:
