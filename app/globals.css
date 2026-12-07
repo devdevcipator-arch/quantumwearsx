@@ -9540,3 +9540,102 @@ input[type="search"]::-webkit-search-results-decoration {
     justify-content: flex-start;
   }
 }
+
+/* ==========================================================
+   ADMIN LOGIN + LOGOUT
+   ========================================================== */
+.admin-logout-button {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-white);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.admin-logout-button:hover {
+  border-color: var(--accent-red);
+  background: rgba(209, 0, 20, 0.12);
+}
+
+.admin-login-root {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg-deep);
+  font-family: var(--font-sans);
+}
+.admin-login-card {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 36px 32px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 16px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.admin-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.admin-login-title {
+  color: var(--text-white);
+  font-size: 22px;
+  font-weight: 800;
+  margin: 10px 0 6px;
+}
+.admin-login-label {
+  color: var(--text-gray);
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.admin-login-input {
+  width: 100%;
+  padding: 11px 14px;
+  background: var(--bg-black);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  color: var(--text-white);
+  font-size: 15px;
+  outline: none;
+}
+.admin-login-input:focus {
+  border-color: var(--accent-red);
+  box-shadow: 0 0 0 3px var(--accent-red-glow);
+}
+.admin-login-error {
+  color: #ff5566;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.admin-login-button {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px;
+  background: var(--accent-red);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+.admin-login-button:hover:not(:disabled) {
+  background: var(--accent-red-hover);
+}
+.admin-login-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

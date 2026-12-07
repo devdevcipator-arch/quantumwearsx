@@ -987,6 +987,16 @@ export default function AdminProductsPage() {
           <div className="admin-header-divider" />
           <span className="admin-header-portal-badge">ADMIN PORTAL</span>
         </div>
+        <button
+          type="button"
+          className="admin-logout-button"
+          onClick={async () => {
+            await fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
+            window.location.href = "/admin/login";
+          }}
+        >
+          Log out
+        </button>
       </header>
 
       {/* Main Content Area */}
