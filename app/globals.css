@@ -10530,3 +10530,12 @@ input[type="search"]::-webkit-search-results-decoration {
     gap: 4px 12px;
   }
 }
+
+/* Product page (phones): keep the quote heading clear of the floating
+   catalog / WhatsApp buttons, which sit 16px from the right edge and are 52px wide. */
+@media (max-width: 700px) {
+  .product-quote-section-eyebrow,
+  .product-quote-section-title {
+    padding-right: 48px;
+  }
+}
