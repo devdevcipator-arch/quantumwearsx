@@ -341,8 +341,24 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
           </div>
 
           {/* ================= 2-COLUMN SECTION IMAGES: COLOR CHART & SIZE CHART ================= */}
+          <div className="chart-intro mt-8 sm:mt-10 lg:mt-[48px]">
+            <span className="chart-intro-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="13.5" cy="6.5" r="1.5" />
+                <circle cx="17.5" cy="10.5" r="1.5" />
+                <circle cx="8.5" cy="7.5" r="1.5" />
+                <circle cx="6.5" cy="12.5" r="1.5" />
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.4-.15-.75-.4-1.03-.24-.27-.4-.62-.4-1.02 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.48-9-10-9z" />
+              </svg>
+            </span>
+            <p className="chart-intro-text">
+              These are the <strong>color charts</strong> and <strong>size charts</strong> we offer for this
+              product. Kindly pick the shades and sizes according to your liking, and mention them in your quote
+              request below.
+            </p>
+          </div>
           <div
-            className="product-view-sections-row flex flex-col sm:flex-row lg:grid lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-[28px] mt-8 sm:mt-10 lg:mt-[48px] w-full"
+            className="product-view-sections-row flex flex-col sm:flex-row lg:grid lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-[28px] mt-4 sm:mt-5 w-full"
             aria-label="Color Chart and Size Chart"
           >
             {/* Left Column: Color Chart */}
