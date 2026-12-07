@@ -31,5 +31,6 @@ export const config = {
     "/api/catalog",
     "/api/catalog/:path*",
     "/api/admin/supabase/:path*",
+    "/api/admin/inquiries",
   ],
 };

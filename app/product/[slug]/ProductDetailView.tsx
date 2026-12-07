@@ -17,6 +17,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { extractMetaFromDescription } from "@/lib/products-service";
 import ChartGallery from "./ChartGallery";
+import { honeypotValue, submitInquiry } from "@/lib/submit-inquiry";
 
 interface ProductDetailViewProps {
   product: ProductDetailInfo;
@@ -161,7 +162,7 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
   const [brandName, setBrandName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [quantity, setQuantity] = useState("100–300 pcs");
+  const [quantity, setQuantity] = useState("100–300 pcs (Standard Run)");
   const [selectedCustoms, setSelectedCustoms] = useState<string[]>([
     "Custom Embroidery",
     "Woven & Care Labels",
@@ -182,10 +183,39 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
     );
   };
 
-  const handleSubmitQuote = (e: React.FormEvent) => {
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+
+  const handleSubmitQuote = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email) return;
-    setSubmitted(true);
+    if (!email || sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await submitInquiry(
+        {
+          source: "product-quote",
+          name: contactName,
+          brand: brandName,
+          email,
+          phone,
+          quantity,
+          category: product.category,
+          productTitle: product.title,
+          productUrl: window.location.href,
+          colorCode,
+          size: sizes,
+          customizations: selectedCustoms,
+          message: notes,
+        },
+        honeypotValue(e.currentTarget)
+      );
+      setSubmitted(true);
+    } catch (err: any) {
+      setSendError(err.message);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleResetQuote = () => {
@@ -466,6 +496,7 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
               </div>
             ) : (
               <form onSubmit={handleSubmitQuote} className="product-quote-form">
+                <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" defaultValue="" />
                 <div className="product-quote-grid grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 w-full">
                   {/* Contact Name */}
                   <div className="product-quote-field">
@@ -638,8 +669,13 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
 
                 {/* Submit Row with WhatsApp Alternative */}
                 <div className="product-quote-btn-row flex flex-col sm:flex-row gap-3 w-full">
-                  <button type="submit" className="product-quote-submit-btn min-h-[44px] justify-center">
-                    <span>Submit Quote Request</span>
+                  <button
+                    type="submit"
+                    className="product-quote-submit-btn min-h-[44px] justify-center"
+                    disabled={sending}
+                    aria-busy={sending}
+                  >
+                    <span>{sending ? "Sending..." : "Submit Quote Request"}</span>
                   </button>
 
                   <a
@@ -654,6 +690,12 @@ export default function ProductDetailView({ product: initialProduct }: ProductDe
                     <span>Instant WhatsApp Chat</span>
                   </a>
                 </div>
+
+                {sendError && (
+                  <p className="form-submit-error" role="alert">
+                    {sendError}
+                  </p>
+                )}
 
                 {/* B2B Assurance Badges */}
                 <div className="product-quote-assurances">

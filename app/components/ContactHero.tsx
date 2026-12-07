@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import { honeypotValue, submitInquiry } from "@/lib/submit-inquiry";
 
 export default function ContactHero() {
   const reduce = useReducedMotion();
@@ -10,10 +11,25 @@ export default function ContactHero() {
   const [subject, setSubject] = useState("Custom Manufacturing Inquiry");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await submitInquiry(
+        { source: "contact", name: fullName, email, subject, message },
+        honeypotValue(e.currentTarget)
+      );
+      setSubmitted(true);
+    } catch (err: any) {
+      setSendError(err.message);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleReset = () => {
@@ -22,6 +38,7 @@ export default function ContactHero() {
     setSubject("Custom Manufacturing Inquiry");
     setMessage("");
     setSubmitted(false);
+    setSendError("");
   };
 
   return (
@@ -112,6 +129,7 @@ export default function ContactHero() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="quote-form">
+                <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" defaultValue="" />
                 <div className="form-group">
                   <label className="form-label" htmlFor="contact-name">
                     Full Name
@@ -172,8 +190,14 @@ export default function ContactHero() {
                   />
                 </div>
 
-                <button type="submit" className="btn-submit-quote" id="contact-submit-btn">
-                  SEND MESSAGE
+                {sendError && (
+                  <p className="form-submit-error" role="alert">
+                    {sendError}
+                  </p>
+                )}
+
+                <button type="submit" className="btn-submit-quote" id="contact-submit-btn" disabled={sending} aria-busy={sending}>
+                  {sending ? "SENDING..." : "SEND MESSAGE"}
                 </button>
               </form>
             )}

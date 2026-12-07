@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CatalogUploader from "./CatalogUploader";
+import AdminNav from "../AdminNav";
 import ChartImagesSection, { ChartSlot } from "./ChartImagesSection";
 import { parseChartImages, serializeChartImages } from "@/lib/chart-images";
 import {
@@ -927,16 +928,7 @@ export default function AdminProductsPage() {
           <div className="admin-header-divider" />
           <span className="admin-header-portal-badge">ADMIN PORTAL</span>
         </div>
-        <button
-          type="button"
-          className="admin-logout-button"
-          onClick={async () => {
-            await fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
-            window.location.href = "/admin/login";
-          }}
-        >
-          Log out
-        </button>
+        <AdminNav active="products" />
       </header>
 
       {/* Main Content Area */}

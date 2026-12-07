@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { honeypotValue, submitInquiry } from "@/lib/submit-inquiry";
 
 interface QuoteModalProps {
   isOpen: boolean;
@@ -19,6 +20,8 @@ export default function QuoteModal({
   const [quantity, setQuantity] = useState("100-300 pcs");
   const [details, setDetails] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   // Re-sync the selected category each time the modal opens
   useEffect(() => {
@@ -50,13 +53,36 @@ export default function QuoteModal({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (sending) return;
+    setSending(true);
+    setSendError("");
+    try {
+      await submitInquiry(
+        {
+          source: "quote-modal",
+          brand: brandName,
+          email,
+          category,
+          quantity,
+          message: details,
+          productUrl: window.location.href,
+        },
+        honeypotValue(e.currentTarget)
+      );
+      setSubmitted(true);
+    } catch (err: any) {
+      setSendError(err.message);
+    } finally {
+      setSending(false);
+    }
   };
 
   const handleReset = () => {
     setSubmitted(false);
+    setSendError("");
+    setDetails("");
     onClose();
   };
 
@@ -120,6 +146,7 @@ export default function QuoteModal({
             </p>
 
             <form onSubmit={handleSubmit} className="quote-form">
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hp-field" aria-hidden="true" defaultValue="" />
               <div className="form-row">
                 <div className="form-group">
                   <label className="form-label" htmlFor="quote-brand">
@@ -206,8 +233,14 @@ export default function QuoteModal({
                 />
               </div>
 
-              <button type="submit" className="btn-submit-quote" id="modal-submit-quote-btn">
-                <span>SUBMIT QUOTE REQUEST</span>
+              {sendError && (
+                <p className="form-submit-error" role="alert">
+                  {sendError}
+                </p>
+              )}
+
+              <button type="submit" className="btn-submit-quote" id="modal-submit-quote-btn" disabled={sending} aria-busy={sending}>
+                <span>{sending ? "SENDING..." : "SUBMIT QUOTE REQUEST"}</span>
                 <svg
                   className="cta-btn-arrow"
                   viewBox="0 0 24 24"
